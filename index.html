@@ -461,9 +461,11 @@
             <p class="text-xs text-zinc-400">僅用於生成工具支援的反向提示欄，請勿貼入正向欄位。勾選狀態會保存在目前瀏覽器。</p>
             <div id="negative-tags" class="flex flex-wrap gap-2"></div>
             <form id="negative-add-form" class="flex flex-wrap gap-2">
-              <label for="negative-new" class="sr-only">新增負面提示詞</label>
-              <input id="negative-new" required maxlength="240" placeholder="新增負面詞，可用逗號或換行分隔" class="min-w-0 flex-1 border border-zinc-700 bg-zinc-950 p-2 text-xs">
-              <button type="submit" class="border border-zinc-600 px-3 py-2 text-xs">新增</button>
+              <label for="negative-new-zh" class="sr-only">負面詞中文說明</label>
+              <input id="negative-new-zh" maxlength="80" placeholder="中文說明，例如：臉部變形" class="min-w-0 flex-1 border border-zinc-700 bg-zinc-950 p-2 text-xs">
+              <label for="negative-new" class="sr-only">負面詞英文</label>
+              <input id="negative-new" required maxlength="240" placeholder="英文詞，例如：distorted face" class="min-w-0 flex-1 border border-zinc-700 bg-zinc-950 p-2 text-xs">
+              <button type="submit" class="border border-zinc-600 px-3 py-2 text-xs">新增／更新中文</button>
             </form>
             <div class="flex flex-wrap gap-2">
               <button id="negative-select-all" type="button" class="border border-zinc-700 px-3 py-1 text-xs">全選</button>
@@ -1543,6 +1545,7 @@
         customPresets: state.customPresets,
         // 負面詞與其選取狀態一併備份，舊版匯入檔仍可使用
         negativePrompts: negativeState.terms,
+        negativePromptTranslations: negativeState.translations,
         selectedNegativePrompts: Array.from(negativeState.selected)
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1855,14 +1858,26 @@
     const NEGATIVE_STORAGE_KEY = 'google_flow_negative_prompts_v1';
     const DEFAULT_NEGATIVE_TERMS = ['photorealistic', 'realistic', '3D', 'CGI', 'live-action',
       'real person', 'morphing', 'distorted face', 'redraw', 'extra limbs', 'camera shake', 'abrupt cut'];
-    const negativeState = { terms: [...DEFAULT_NEGATIVE_TERMS], selected: new Set() };
+    // 中文僅用於介面說明，複製輸出一律保留英文
+    const DEFAULT_NEGATIVE_TRANSLATIONS = {
+      'photorealistic': '照片級寫實', 'realistic': '寫實風格', '3d': '3D 立體渲染',
+      'cgi': '電腦合成影像', 'live-action': '真人實拍', 'real person': '真人外觀',
+      'morphing': '形體變形／融變', 'distorted face': '臉部扭曲',
+      'redraw': '重新繪製原圖', 'extra limbs': '多餘肢體',
+      'camera shake': '鏡頭晃動', 'abrupt cut': '突然切換畫面'
+    };
+    const negativeState = {
+      terms: [...DEFAULT_NEGATIVE_TERMS], selected: new Set(),
+      translations: { ...DEFAULT_NEGATIVE_TRANSLATIONS }
+    };
     const negativeKey = (term) => term.trim().toLowerCase();
 
     // 限制匯入值為非空字串；支援整串、字串陣列及分組 keywords
     function normalizeNegativeTerms(value) {
       const raw = typeof value === 'string' ? [value] : Array.isArray(value) ? value : [];
       const unique = new Map();
-      raw.filter((item) => typeof item === 'string').forEach((item) => {
+      raw.map((item) => typeof item === 'string' ? item : item && typeof item.en === 'string' ? item.en : '')
+        .forEach((item) => {
         item.split(/[,，\n]+/).forEach((part) => {
           const term = part.trim();
           if (term && term.length <= 240 && !unique.has(negativeKey(term))) {
@@ -1876,7 +1891,8 @@
     function saveNegativeState() {
       try {
         localStorage.setItem(NEGATIVE_STORAGE_KEY, JSON.stringify({
-          terms: negativeState.terms, selected: [...negativeState.selected]
+          terms: negativeState.terms, selected: [...negativeState.selected],
+          translations: negativeState.translations
         }));
       } catch (error) {
         document.getElementById('negative-status').textContent = '瀏覽器無法保存，請匯出詞庫備份';
@@ -1902,7 +1918,16 @@
           saveNegativeState();
           renderNegativeTerms();
         });
-        label.append(checkbox, document.createTextNode(term));
+        // 使用安全文字節點，中文與英文分行顯示
+        const text = document.createElement('span');
+        const chinese = document.createElement('span');
+        chinese.className = 'block text-zinc-100';
+        chinese.textContent = negativeState.translations[negativeKey(term)] || '待補中文';
+        const english = document.createElement('span');
+        english.className = 'block font-mono text-[11px] text-zinc-400';
+        english.textContent = term;
+        text.append(chinese, english);
+        label.append(checkbox, text);
         container.append(label);
       });
       const output = negativeOutput();
@@ -1921,6 +1946,25 @@
         : data.negativePrompts ?? data.prompt_library?.negative_prompts?.keywords;
       if (source === undefined) return;
       const incoming = normalizeNegativeTerms(source);
+      // 接受 [{zh, en}] 或舊版字串陣列加翻譯表，重匯同英文可補中文
+      const translated = data.negativePromptTranslations;
+      if (translated && typeof translated === 'object' && !Array.isArray(translated)) {
+        Object.entries(translated).forEach(([en, zh]) => {
+          if (typeof zh === 'string' && zh.trim() && zh.trim().length <= 80) {
+            negativeState.translations[negativeKey(en)] = zh.trim();
+          }
+        });
+      }
+      if (Array.isArray(source)) {
+        source.forEach((item) => {
+          if (item && typeof item.en === 'string' && typeof item.zh === 'string'
+              && item.zh.trim() && item.zh.trim().length <= 80) {
+            normalizeNegativeTerms([item]).forEach((term) => {
+              negativeState.translations[negativeKey(term)] = item.zh.trim();
+            });
+          }
+        });
+      }
       const known = new Set(negativeState.terms.map(negativeKey));
       let added = 0;
       incoming.forEach((term) => {
@@ -1946,6 +1990,14 @@
       try {
         const saved = JSON.parse(localStorage.getItem(NEGATIVE_STORAGE_KEY) || 'null');
         if (saved && Array.isArray(saved.terms)) {
+          // 沿用原儲存鍵，舊版純英文詞庫與勾選自動保留
+          if (saved.translations && typeof saved.translations === 'object') {
+            Object.entries(saved.translations).forEach(([en, zh]) => {
+              if (typeof zh === 'string' && zh.trim() && zh.length <= 80) {
+                negativeState.translations[negativeKey(en)] = zh.trim();
+              }
+            });
+          }
           negativeState.terms = normalizeNegativeTerms([...DEFAULT_NEGATIVE_TERMS, ...saved.terms]);
           const known = new Set(negativeState.terms.map(negativeKey));
           negativeState.selected = new Set(normalizeNegativeTerms(saved.selected)
@@ -1955,8 +2007,15 @@
       document.getElementById('negative-add-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const input = document.getElementById('negative-new');
-        importNegativeTerms({ negativePrompts: input.value });
+        const chinese = document.getElementById('negative-new-zh');
+        const terms = normalizeNegativeTerms(input.value);
+        if (chinese.value.trim() && terms.length !== 1) {
+          document.getElementById('negative-status').textContent = '填寫中文時，請一次輸入一個英文詞，避免配對錯誤';
+          return;
+        }
+        importNegativeTerms({ negativePrompts: terms.map((en) => ({ en, zh: chinese.value.trim() })) });
         input.value = '';
+        chinese.value = '';
       });
       document.getElementById('negative-select-all').addEventListener('click', () => {
         negativeState.selected = new Set(negativeState.terms.map(negativeKey));
