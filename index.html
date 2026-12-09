@@ -246,7 +246,7 @@
         <div class="border border-zinc-800 bg-[#111113] p-4">
           <label for="search-input" class="mb-2 flex items-center justify-between text-xs font-medium tracking-wide text-zinc-400">
             <span>搜尋過濾標籤（支援中文或英文關鍵字）</span>
-            <span id="search-count-hint" class="font-mono text-[11px] text-zinc-500">顯示全部 20 個標籤</span>
+            <span id="search-count-hint" class="font-mono text-[11px] text-zinc-500">正在載入標籤</span>
           </label>
           <div class="relative flex items-center">
             <!-- 放大鏡 SVG 圖示 -->
@@ -584,6 +584,280 @@
         isCustom: false
       }
     ];
+
+    /**
+     * 常用生圖詞庫：依既有四類擴充，沿用搜尋、組裝與快捷組合功能
+     * 固定臉需另附參考圖；LoRA 觸發詞僅供已載入相應模型時手動選用
+     * 所有新增詞預設不勾選，保留原有預設與瀏覽器自訂資料
+     */
+    const PERSONAL_IMAGE_TAGS = {
+  "camera": [
+    [
+      "cam-centered",
+      "人物置中、保留頭頂",
+      "centered composition, full head visible with comfortable headroom, subject kept within frame"
+    ],
+    [
+      "cam-front",
+      "正面看鏡頭",
+      "front-facing view, looking directly at the viewer"
+    ],
+    [
+      "cam-pov-low",
+      "第一視角仰望角色",
+      "first-person point of view looking up at him, natural perspective"
+    ],
+    [
+      "cam-overhead-70",
+      "70度俯視構圖",
+      "dramatic 70-degree overhead view, architectural symmetry, diagonal shadows, subject in the lower third"
+    ],
+    [
+      "cam-portrait",
+      "半身肖像",
+      "waist-up portrait, balanced framing, natural perspective"
+    ]
+  ],
+  "style": [
+    [
+      "sty-tasha-webtoon",
+      "偏二次元、弱化寫實韓漫",
+      "stylized semi-realistic Korean webtoon illustration, leaning toward 2D, soft painterly shading, smooth skin without photorealistic pores"
+    ],
+    [
+      "sty-clean-shapes",
+      "乾淨光影色塊、柔和輪廓",
+      "clean coherent light and shadow shapes, smooth contours, restrained hair detail, delicate linework without heavy black outlines"
+    ],
+    [
+      "sty-reference",
+      "保留參考圖畫風（需附圖）",
+      "preserve the illustration style, rendering technique, and color treatment of the provided reference image"
+    ]
+  ],
+  "character": [
+    [
+      "chr-adult-east-asian",
+      "單一成熟東方男性",
+      "solo, one adult East Asian man, mature handsome masculine face, refined facial proportions"
+    ],
+    [
+      "chr-jaw",
+      "俐落下顎、不尖下巴",
+      "naturally defined masculine jawline, balanced chin width, no pointed chin or chin cleft"
+    ],
+    [
+      "chr-eyes-soft",
+      "狹長深邃眼、眼尾微垂",
+      "narrow slightly hooded dark eyes, deep expressive gaze, subtly downturned outer eye corners"
+    ],
+    [
+      "chr-nose-brows",
+      "濃黑眉、高挺鼻樑",
+      "thick dark eyebrows, straight defined nose bridge, naturally thin lips"
+    ],
+    [
+      "chr-smile",
+      "閉口微笑、眼睛微瞇",
+      "gentle closed-mouth smile, lips together with no teeth showing, slightly narrowed smiling eyes, relaxed brows"
+    ],
+    [
+      "chr-dimple-right",
+      "僅右臉頰淡酒窩",
+      "a subtle single dimple on his anatomical right cheek when smiling, no dimple on his left cheek"
+    ],
+    [
+      "chr-hair-zhou",
+      "周又恆：自然側分短髮",
+      "short layered black hair, naturally side-parted, slightly tousled fringe"
+    ],
+    [
+      "chr-hair-secretary",
+      "黎元祁：整齊短油頭",
+      "short neatly groomed slicked-back black hair, tidy sides, a few subtle loose strands"
+    ],
+    [
+      "chr-glasses-black",
+      "黑色細框長方眼鏡",
+      "thin black rectangular-frame glasses"
+    ],
+    [
+      "chr-glasses-silver",
+      "銀色細框長方眼鏡",
+      "thin silver rectangular metal-frame glasses"
+    ],
+    [
+      "chr-athletic",
+      "寬肩窄腰、精壯非健美",
+      "lean athletic physique, naturally broad shoulders, narrow waist, defined arms, realistic muscle proportions without exaggerated bodybuilding bulk"
+    ],
+    [
+      "chr-suit",
+      "手工三件式西裝",
+      "tailored three-piece suit, fitted waistcoat, crisp dress shirt, elegant restrained styling"
+    ],
+    [
+      "chr-knit",
+      "深炭灰合身針織衫",
+      "wearing a fitted dark charcoal knit sweater"
+    ],
+    [
+      "chr-black-shirt",
+      "合身黑襯衫",
+      "wearing a fitted black dress shirt"
+    ],
+    [
+      "chr-hands",
+      "手部結構自然",
+      "anatomically correct hands, five natural fingers on each visible hand, relaxed believable hand pose"
+    ],
+    [
+      "chr-zhou-lora",
+      "周又恆 LoRA 觸發詞（專用模型）",
+      "zhouyh_oc1"
+    ]
+  ],
+  "atmosphere": [
+    [
+      "atm-balcony",
+      "陽台城市夜景",
+      "on a balcony overlooking city lights at night, soft night breeze"
+    ],
+    [
+      "atm-warm",
+      "柔和昏黃光暈",
+      "soft warm amber light, gentle golden glow, subtle background bokeh"
+    ],
+    [
+      "atm-cool",
+      "冷色近距離光影",
+      "soft cool-toned lighting, restrained blue shadows, intimate atmosphere"
+    ],
+    [
+      "atm-sunflower",
+      "向日葵花田夕陽",
+      "sunflower field at golden hour, warm backlight, soft summer breeze"
+    ],
+    [
+      "atm-villa",
+      "別墅大理石與斜向光影",
+      "luxurious villa interior, polished marble floor, diagonal architectural shadows"
+    ],
+    [
+      "atm-clean-image",
+      "純畫面、無文字裝飾",
+      "clean illustration without captions, speech bubbles, watermarks, or decorative magazine borders"
+    ]
+  ]
+};
+    BUILTIN_CATEGORIES.forEach((category) => {
+      const entries = PERSONAL_IMAGE_TAGS[category.id] || [];
+      category.tags.push(...entries.map(([id, zh, en]) => ({
+        id, zh, en, defaultSelected: false
+      })));
+    });
+
+    // 生圖快捷組合不含動態運鏡；角色身分依實際參考圖或模型維持
+    BUILTIN_PRESETS.push(...[
+  {
+    "id": "preset-zhou-daily",
+    "name": "周又恆・日常肖像",
+    "subtitle": "側分短髮 · 閉口微笑 · 右頰酒窩",
+    "tagIds": [
+      "cam-centered",
+      "cam-portrait",
+      "sty-tasha-webtoon",
+      "sty-clean-shapes",
+      "chr-adult-east-asian",
+      "chr-jaw",
+      "chr-eyes-soft",
+      "chr-nose-brows",
+      "chr-smile",
+      "chr-dimple-right",
+      "chr-hair-zhou",
+      "chr-athletic",
+      "chr-black-shirt",
+      "atm-warm",
+      "atm-clean-image"
+    ],
+    "customAction": "",
+    "isCustom": false
+  },
+  {
+    "id": "preset-li-suit",
+    "name": "黎元祁・禁欲西裝",
+    "subtitle": "整齊短油頭 · 細框眼鏡 · 三件式西裝",
+    "tagIds": [
+      "cam-centered",
+      "cam-front",
+      "cam-portrait",
+      "sty-tasha-webtoon",
+      "sty-clean-shapes",
+      "chr-adult-east-asian",
+      "chr-jaw",
+      "chr-gaze",
+      "chr-smile",
+      "chr-dimple-right",
+      "chr-hair-secretary",
+      "chr-glasses-silver",
+      "chr-athletic",
+      "chr-suit",
+      "atm-balcony",
+      "atm-clean-image"
+    ],
+    "customAction": "",
+    "isCustom": false
+  },
+  {
+    "id": "preset-knit-portrait",
+    "name": "周又恆・針織衫肖像",
+    "subtitle": "深炭灰針織衫 · 細框眼鏡 · 柔和暖光",
+    "tagIds": [
+      "cam-centered",
+      "cam-portrait",
+      "sty-tasha-webtoon",
+      "sty-clean-shapes",
+      "chr-adult-east-asian",
+      "chr-jaw",
+      "chr-eyes-soft",
+      "chr-nose-brows",
+      "chr-smile",
+      "chr-dimple-right",
+      "chr-hair-zhou",
+      "chr-glasses-silver",
+      "chr-athletic",
+      "chr-knit",
+      "atm-warm",
+      "atm-clean-image"
+    ],
+    "customAction": "",
+    "isCustom": false
+  },
+  {
+    "id": "preset-sunflower-hand",
+    "name": "周又恆・花田回身牽手",
+    "subtitle": "夕陽花田 · 回頭微笑 · 第一視角牽手",
+    "tagIds": [
+      "cam-centered",
+      "sty-tasha-webtoon",
+      "sty-clean-shapes",
+      "chr-adult-east-asian",
+      "chr-jaw",
+      "chr-eyes-soft",
+      "chr-nose-brows",
+      "chr-smile",
+      "chr-dimple-right",
+      "chr-hair-zhou",
+      "chr-athletic",
+      "chr-black-shirt",
+      "chr-hands",
+      "atm-sunflower",
+      "atm-clean-image"
+    ],
+    "customAction": "standing in a sunflower field, turning his upper body back toward the viewer with a gentle closed-mouth smile, holding the viewer's hand in a natural first-person composition",
+    "isCustom": false
+  }
+]);
 
     /**
      * ============================================================================
