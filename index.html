@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Flow 提示詞搭配查詢器 | Video Prompt Composer</title>
+  <meta name="description" content="專為 Google Flow 動態影像生成打造的極簡暗黑科技風提示詞搭配查詢器，支援鏡頭運鏡、韓漫與電影風格質感、人物比例、環境氛圍與自訂主體動作即時組裝。" />
+
+  <!-- 引入 Tailwind CSS Play CDN 進行響應式排版與極簡暗黑風格設計 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- 設定 Tailwind 自訂字體與暗黑科技色階 -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- 內嵌自訂 CSS：處理極簡暗黑細節、捲軸樣式與微互動過渡動畫 -->
+  <style>
+    /* 全域基礎設定：純黑偏深灰底色、高對比文字與平滑字體渲染 */
+    html, body {
+      background-color: #09090b;
+      color: #fafafa;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* 自訂極簡細捲軸樣式，維持暗黑科技視覺一致性 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* 標籤按鈕的微互動過渡效果 */
+    .tag-card {
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+    .tag-card:active {
+      transform: scale(0.985);
+    }
+
+    /* 已選取標籤的高對比反白樣式（純白底、純黑字、俐落邊框） */
+    .tag-card.is-selected {
+      background-color: #fafafa;
+      border-color: #fafafa;
+      color: #09090b;
+    }
+
+    /* 預設組合（Preset）啟用時的高對比邊框樣式 */
+    .preset-btn.is-active {
+      background-color: #27272a;
+      border-color: #fafafa;
+      color: #fafafa;
+    }
+
+    /* 輸出框文字更新時的柔和淡入回饋 */
+    @keyframes pulseSubtle {
+      0% { opacity: 0.72; }
+      100% { opacity: 1; }
+    }
+    .prompt-flash {
+      animation: pulseSubtle 0.18s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#09090b] text-zinc-100 selection:bg-zinc-100 selection:text-zinc-950">
+
+  <!-- 頂部導覽與標題列 -->
+  <header class="border-b border-zinc-800/90 bg-[#09090b]/95 backdrop-blur-sm">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <!-- 極簡幾何狀態指示點 -->
+          <span class="inline-block h-2 w-2 bg-zinc-100" aria-hidden="true"></span>
+          <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">FLOW PROMPT STUDIO</span>
+        </div>
+        <h1 class="mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+          Google Flow 提示詞搭配查詢器
+        </h1>
+      </div>
+
+      <!-- 右上角即時統計資訊 -->
+      <div class="flex items-center gap-3 self-start sm:self-auto">
+        <div class="border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 font-mono text-xs text-zinc-300">
+          已選標籤：<span id="header-selected-count" class="font-semibold text-white">2</span> 項
+        </div>
+        <button
+          id="clear-all-btn"
+          type="button"
+          class="border border-zinc-800 bg-transparent px-3 py-1.5 text-xs text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+          title="取消勾選所有標籤並清空輸入框"
+        >
+          清空全部
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區：桌面版左右雙欄（左選擇區、右即時預覽輸出區），行動版上下排列 -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+
+      <!-- ==================== 左側：核心選擇與輸入區（佔 7 欄） ==================== -->
+      <section class="space-y-6 lg:col-span-7" aria-label="提示詞標籤選擇與自訂動作區">
+
+        <!-- 1. 搜尋過濾框 -->
+        <div class="border border-zinc-800 bg-[#111113] p-4">
+          <label for="search-input" class="mb-2 flex items-center justify-between text-xs font-medium tracking-wide text-zinc-400">
+            <span>搜尋過濾標籤（支援中文或英文關鍵字）</span>
+            <span id="search-count-hint" class="font-mono text-[11px] text-zinc-500">顯示全部 17 個標籤</span>
+          </label>
+          <div class="relative flex items-center">
+            <!-- 放大鏡 SVG 圖示 -->
+            <svg class="pointer-events-none absolute left-3.5 h-4 w-4 text-zinc-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
+            </svg>
+            <input
+              id="search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="輸入關鍵字篩選，例如：韓漫、dolly、光影、眼神、rain..."
+              class="w-full border border-zinc-800 bg-[#09090b] py-2.5 pl-10 pr-9 text-sm text-white placeholder-zinc-600 transition focus:border-zinc-400 focus:outline-none"
+            />
+            <!-- 清除搜尋字詞按鈕（有輸入文字時才顯示） -->
+            <button
+              id="clear-search-btn"
+              type="button"
+              class="absolute right-2.5 hidden p-1 text-zinc-500 transition hover:text-zinc-200"
+              aria-label="清除搜尋關鍵字"
+            >
+              <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 自訂主體動作輸入框 -->
+        <div class="border border-zinc-800 bg-[#111113] p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label for="custom-action-input" class="text-xs font-medium tracking-wide text-zinc-300">
+              自訂主體動作（Subject &amp; Action）
+            </label>
+            <span class="font-mono text-[11px] text-zinc-500">
+              自動安插於「運鏡」與「環境／風格」之間
+            </span>
+          </div>
+
+          <div class="relative">
+            <input
+              id="custom-action-input"
+              type="text"
+              autocomplete="off"
+              placeholder="輸入角色具體動作（例如：loosening his tie while leaning by the window 或 鬆開領帶靠在窗邊）"
+              class="w-full border border-zinc-800 bg-[#09090b] px-3.5 py-2.5 pr-9 text-sm text-white placeholder-zinc-600 transition focus:border-zinc-400 focus:outline-none"
+            />
+            <!-- 清空自訂動作按鈕 -->
+            <button
+              id="clear-action-btn"
+              type="button"
+              class="absolute right-2.5 top-1/2 hidden -translate-y-1/2 p-1 text-zinc-500 transition hover:text-zinc-200"
+              aria-label="清除自訂主體動作"
+            >
+              <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- 常用英文動作範例快速帶入列（方便直接帶入英文提示詞，亦可自由修改） -->
+          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            <span class="mr-1 text-[11px] text-zinc-500">快速帶入英文動作：</span>
+            <button
+              type="button"
+              data-action-sample="a man loosening his tie while leaning against the window"
+              class="action-sample-btn border border-zinc-800 bg-zinc-900/80 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+            >
+              鬆開領帶靠在窗邊
+            </button>
+            <button
+              type="button"
+              data-action-sample="slowly turning head to gaze directly into the camera, hair swaying gently"
+              class="action-sample-btn border border-zinc-800 bg-zinc-900/80 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+            >
+              緩緩轉頭直視鏡頭
+            </button>
+            <button
+              type="button"
+              data-action-sample="walking forward slowly with hands in coat pockets"
+              class="action-sample-btn border border-zinc-800 bg-zinc-900/80 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+            >
+              雙手插口袋緩步向前
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. 分類標籤庫容器（由 JavaScript 動態渲染四大分類與標籤） -->
+        <div id="categories-container" class="space-y-5"></div>
+
+        <!-- 搜尋無結果時的空狀態提示（預設隱藏） -->
+        <div id="empty-search-state" class="hidden border border-zinc-800 bg-[#111113] px-6 py-10 text-center">
+          <p class="text-sm text-zinc-300">找不到符合關鍵字的提示詞標籤</p>
+          <p class="mt-1 text-xs text-zinc-500">請嘗試更換其他中文或英文單字，或清除搜尋條件。</p>
+          <button
+            id="reset-search-empty-btn"
+            type="button"
+            class="mt-4 border border-zinc-700 bg-zinc-900 px-3.5 py-1.5 text-xs text-zinc-200 transition hover:border-zinc-400 hover:text-white"
+          >
+            清除搜尋條件
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ==================== 右側：即時預覽輸出與操作區（佔 5 欄，桌面版固定跟隨捲動） ==================== -->
+      <aside class="lg:sticky lg:top-6 lg:col-span-5" aria-label="提示詞即時預覽與操作區">
+        <div class="border border-zinc-800 bg-[#111113] p-5 space-y-5">
+
+          <!-- 1. 常用預設組合（Presets）快捷鍵 -->
+          <div>
+            <div class="mb-2.5 flex items-center justify-between">
+              <h2 class="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                常用預設組合（Presets）
+              </h2>
+              <span class="font-mono text-[11px] text-zinc-500">點擊一鍵套用</span>
+            </div>
+            <div id="presets-container" class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <!-- 由 JavaScript 動態渲染預設組合按鈕 -->
+            </div>
+          </div>
+
+          <hr class="border-zinc-800/90" />
+
+          <!-- 2. 提示詞組裝順序結構指示器 -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-medium text-zinc-400">自動串接結構順序</span>
+              <span id="prompt-stats" class="font-mono text-[11px] text-zinc-500">0 字元</span>
+            </div>
+            <div id="pipeline-indicator" class="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span data-pipe="camera" class="border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500">1.運鏡</span>
+              <span class="text-zinc-600">→</span>
+              <span data-pipe="action" class="border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500">2.主體動作</span>
+              <span class="text-zinc-600">→</span>
+              <span data-pipe="character" class="border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500">3.人物特徵</span>
+              <span class="text-zinc-600">→</span>
+              <span data-pipe="atmosphere" class="border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500">4.環境氛圍</span>
+              <span class="text-zinc-600">→</span>
+              <span data-pipe="style" class="border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500">5.風格質感</span>
+            </div>
+          </div>
+
+          <!-- 3. 完整英文提示詞即時輸出框 -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <h2 class="text-xs font-medium uppercase tracking-wider text-zinc-300">
+                即時英文提示詞輸出（English Prompt）
+              </h2>
+            </div>
+            <div
+              id="prompt-output-box"
+              class="min-h-[160px] border border-zinc-800 bg-[#09090b] p-4 font-mono text-sm leading-relaxed text-zinc-100 break-words"
+              aria-live="polite"
+            >
+              <p id="prompt-output-text" class="select-all"></p>
+            </div>
+          </div>
+
+          <!-- 4. 操作按鈕區：一鍵複製提示詞 & 重置所有選項 -->
+          <div class="flex flex-col gap-2.5 sm:flex-row">
+            <button
+              id="copy-prompt-btn"
+              type="button"
+              class="flex-1 border border-white bg-white px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-zinc-800 disabled:bg-zinc-900 disabled:text-zinc-600"
+            >
+              一鍵複製提示詞
+            </button>
+
+            <button
+              id="reset-options-btn"
+              type="button"
+              class="border border-zinc-700 bg-transparent px-4 py-3 text-sm font-medium text-zinc-300 transition hover:border-zinc-400 hover:bg-zinc-900 hover:text-white active:scale-[0.99]"
+            >
+              重置所有選項
+            </button>
+          </div>
+
+          <!-- 底部簡短操作備註 -->
+          <p class="text-[11px] leading-relaxed text-zinc-500">
+            提示：點擊左側任一標籤即可加入或移除，所有詞組皆自動以半形逗號與空格（<code class="text-zinc-400">, </code>）順暢串接，可直接貼入 Google Flow 生成動態畫面。
+          </p>
+
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- 頁尾極簡版權與規格標示 -->
+  <footer class="mt-12 border-t border-zinc-900 py-6">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-xs text-zinc-600 sm:flex-row sm:px-6 lg:px-8">
+      <span>Google Flow 提示詞搭配查詢器 · 純前端單頁式工具</span>
+      <span class="font-mono">CAMERA · ACTION · CHARACTER · ATMOSPHERE · STYLE</span>
+    </div>
+  </footer>
+
+  <!-- ==================== 內嵌 JavaScript 核心邏輯 ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. 分類標籤資料庫定義（Categories & Tags Data）
+     * 每個標籤包含唯一 id、中文顯示名稱 zh、英文提示詞 en，以及是否預設勾選 defaultSelected
+     * ============================================================================
+     */
+    const PROMPT_CATEGORIES = [
+      {
+        id: 'camera',
+        titleZh: '鏡頭運鏡',
+        titleEn: 'Camera',
+        description: '控制畫面攝影機運動軌跡與景別視角',
+        tags: [
+          { id: 'cam-dolly-in', zh: '緩慢推近', en: 'Slow dolly in', defaultSelected: false },
+          { id: 'cam-tracking', zh: '跟拍', en: 'Tracking shot', defaultSelected: false },
+          { id: 'cam-static', zh: '固定鏡頭', en: 'Static camera', defaultSelected: false },
+          { id: 'cam-subtle', zh: '微幅呼吸感', en: 'Subtle camera movement', defaultSelected: false },
+          { id: 'cam-low-angle', zh: '低角度仰拍', en: 'Low angle shot', defaultSelected: false },
+          { id: 'cam-close-up', zh: '特寫鏡頭', en: 'Close-up shot', defaultSelected: false }
+        ]
+      },
+      {
+        id: 'style',
+        titleZh: '風格質感',
+        titleEn: 'Style',
+        description: '決定畫風筆觸、上色質感與光影渲染（預設自動勾選前兩項）',
+        tags: [
+          { id: 'sty-webtoon', zh: '半寫實韓漫風', en: 'Semi-realistic Korean webtoon art style', defaultSelected: true },
+          { id: 'sty-linework', zh: '乾淨細線條與柔焦上色', en: 'clean thin linework, soft airbrush shading', defaultSelected: true },
+          { id: 'sty-rim-light', zh: '戲劇性輪廓光', en: 'dramatic rim lighting', defaultSelected: false },
+          { id: 'sty-cinematic', zh: '電影感光影', en: 'soft cinematic lighting', defaultSelected: false },
+          { id: 'sty-film-grain', zh: '35mm膠片質感', en: '35mm film grain', defaultSelected: false }
+        ]
+      },
+      {
+        id: 'character',
+        titleZh: '人物比例與特徵',
+        titleEn: 'Character',
+        description: '強化角色骨架比例、身形線條、眼神微表情與參考圖五官鎖定',
+        tags: [
+          { id: 'chr-proportions', zh: '八至九頭身比例', en: '8-to-9-head anatomical proportions', defaultSelected: false },
+          { id: 'chr-build', zh: '寬肩窄腰', en: 'wide-shouldered, narrow-waisted', defaultSelected: false },
+          { id: 'chr-gaze', zh: '銳利眼神', en: 'sharp gaze, subtle micro-expression', defaultSelected: false },
+          { id: 'chr-lock-face', zh: '鎖定參考圖五官（通用）', en: 'strictly maintain exact facial features from the reference image, consistent character identity, identical face structure and hairstyle', defaultSelected: false },
+          { id: 'chr-lock-webtoon', zh: '韓漫五官畫風防崩', en: 'strictly preserve the exact facial features, eye shape, and webtoon facial proportions from the reference image, consistent 2D linework on face, zero facial morphing', defaultSelected: false },
+          { id: 'chr-lock-motion', zh: '動態轉頭五官穩定', en: 'locked facial identity matching the reference image, stable facial geometry during movement, consistent jawline and eye details, no face distortion', defaultSelected: false }
+        ]
+      },
+      {
+        id: 'atmosphere',
+        titleZh: '環境氛圍',
+        titleEn: 'Atmosphere',
+        description: '鋪陳場景空間細節、時間感與空氣光影氛圍',
+        tags: [
+          { id: 'atm-office-rain', zh: '深夜辦公室雨景', en: 'late night office, rain against floor-to-ceiling window', defaultSelected: false },
+          { id: 'atm-neon-alley', zh: '霓虹暗巷', en: 'moody neon-lit alleyway', defaultSelected: false },
+          { id: 'atm-morning-fog', zh: '晨光微霧', en: 'soft morning light, volumetric fog', defaultSelected: false }
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. 常用預設組合（Presets）定義
+     * 點擊後可直接套用對應的標籤 ID 陣列，快速切換常見創作情境
+     * ============================================================================
+     */
+    const PROMPT_PRESETS = [
+      {
+        id: 'preset-webtoon-gif',
+        name: '韓漫角色微動 GIF 專用',
+        subtitle: '特寫呼吸感 · 韓漫細線柔焦 · 微表情',
+        tagIds: ['cam-subtle', 'cam-close-up', 'sty-webtoon', 'sty-linework', 'chr-gaze']
+      },
+      {
+        id: 'preset-cinematic-storyboard',
+        name: '電影感動態分鏡專用',
+        subtitle: '緩慢推近 · 低角仰拍 · 輪廓光與膠片感',
+        tagIds: ['cam-dolly-in', 'cam-low-angle', 'sty-rim-light', 'sty-cinematic', 'sty-film-grain', 'atm-neon-alley']
+      },
+      {
+        id: 'preset-night-office-lead',
+        name: '深夜辦公室韓漫主角',
+        subtitle: '推近運鏡 · 九頭身寬肩 · 落地窗夜雨',
+        tagIds: ['cam-dolly-in', 'sty-webtoon', 'sty-linework', 'sty-rim-light', 'chr-proportions', 'chr-build', 'chr-gaze', 'atm-office-rain']
+      },
+      {
+        id: 'preset-morning-tracking',
+        name: '晨霧電影感跟拍開場',
+        subtitle: '動態跟拍 · 八至九頭身 · 晨光體積霧',
+        tagIds: ['cam-tracking', 'sty-webtoon', 'sty-cinematic', 'chr-proportions', 'atm-morning-fog']
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 3. 應用程式狀態管理（Application State）
+     * ============================================================================
+     */
+    const state = {
+      // 使用 Set 儲存目前已勾選的標籤 ID
+      selectedTagIds: new Set(),
+      // 搜尋過濾關鍵字
+      searchQuery: '',
+      // 自訂主體動作文字
+      customAction: '',
+      // 目前完全吻合的預設組合 ID（若無則為 null）
+      activePresetId: null,
+      // 複製按鈕恢復計時器 ID（避免連點時狀態閃爍）
+      copyTimerId: null
+    };
+
+    // 建立標籤快速查找表與計算總標籤數
+    const tagLookupMap = new Map();
+    let totalTagsCount = 0;
+    PROMPT_CATEGORIES.forEach((category) => {
+      category.tags.forEach((tag) => {
+        tagLookupMap.set(tag.id, { ...tag, categoryId: category.id });
+        totalTagsCount += 1;
+      });
+    });
+
+    /**
+     * ============================================================================
+     * 4. DOM 元素參照快取
+     * ============================================================================
+     */
+    const dom = {
+      categoriesContainer: document.getElementById('categories-container'),
+      presetsContainer: document.getElementById('presets-container'),
+      searchInput: document.getElementById('search-input'),
+      clearSearchBtn: document.getElementById('clear-search-btn'),
+      searchCountHint: document.getElementById('search-count-hint'),
+      emptySearchState: document.getElementById('empty-search-state'),
+      resetSearchEmptyBtn: document.getElementById('reset-search-empty-btn'),
+      customActionInput: document.getElementById('custom-action-input'),
+      clearActionBtn: document.getElementById('clear-action-btn'),
+      promptOutputBox: document.getElementById('prompt-output-box'),
+      promptOutputText: document.getElementById('prompt-output-text'),
+      promptStats: document.getElementById('prompt-stats'),
+      copyPromptBtn: document.getElementById('copy-prompt-btn'),
+      resetOptionsBtn: document.getElementById('reset-options-btn'),
+      clearAllBtn: document.getElementById('clear-all-btn'),
+      headerSelectedCount: document.getElementById('header-selected-count'),
+      pipelineIndicator: document.getElementById('pipeline-indicator')
+    };
+
+    /**
+     * ============================================================================
+     * 5. 狀態初始化與預設值載入函式
+     * ============================================================================
+     */
+    function applyDefaultSelections() {
+      state.selectedTagIds.clear();
+      PROMPT_CATEGORIES.forEach((category) => {
+        category.tags.forEach((tag) => {
+          if (tag.defaultSelected) {
+            state.selectedTagIds.add(tag.id);
+          }
+        });
+      });
+    }
+
+    /**
+     * 檢查目前勾選的標籤集合是否剛好對應某一個內建預設組合（Preset）
+     */
+    function syncActivePresetState() {
+      let matchedId = null;
+      for (const preset of PROMPT_PRESETS) {
+        if (preset.tagIds.length === state.selectedTagIds.size) {
+          const allMatched = preset.tagIds.every((id) => state.selectedTagIds.has(id));
+          if (allMatched) {
+            matchedId = preset.id;
+            break;
+          }
+        }
+      }
+      state.activePresetId = matchedId;
+    }
+
+    /**
+     * ============================================================================
+     * 6. 提示詞組裝邏輯（Prompt Assembly）
+     * 嚴格依照順序串接：
+     * [1. 鏡頭運鏡 Camera] -> [2. 自訂主體動作 Action] -> [3. 人物比例與特徵 Character] -> [4. 環境氛圍 Atmosphere] -> [5. 風格質感 Style]
+     * 確保自訂動作精準安插在「運鏡」與「環境／風格」中間，並以半形逗號與空格順暢連接
+     * ============================================================================
+     */
+    function assemblePromptData() {
+      // 依照分類擷取已勾選的英文提示詞
+      const getSelectedEnByCategory = (categoryId) => {
+        const category = PROMPT_CATEGORIES.find((cat) => cat.id === categoryId);
+        if (!category) return [];
+        return category.tags
+          .filter((tag) => state.selectedTagIds.has(tag.id))
+          .map((tag) => tag.en.trim());
+      };
+
+      const cameraParts = getSelectedEnByCategory('camera');
+      const characterParts = getSelectedEnByCategory('character');
+      const atmosphereParts = getSelectedEnByCategory('atmosphere');
+      const styleParts = getSelectedEnByCategory('style');
+
+      // 清理自訂主體動作文字（去除頭尾多餘空白與重複的中英文逗號）
+      const cleanedCustomAction = state.customAction
+        .trim()
+        .replace(/^[，,、\s]+|[，,、\s]+$/g, '');
+
+      const actionParts = cleanedCustomAction ? [cleanedCustomAction] : [];
+
+      // 依序組裝所有段落
+      const orderedSegments = [
+        ...cameraParts,
+        ...actionParts,
+        ...characterParts,
+        ...atmosphereParts,
+        ...styleParts
+      ];
+
+      return {
+        fullPrompt: orderedSegments.join(', '),
+        segmentCount: orderedSegments.length,
+        activeBlocks: {
+          camera: cameraParts.length > 0,
+          action: actionParts.length > 0,
+          character: characterParts.length > 0,
+          atmosphere: atmosphereParts.length > 0,
+          style: styleParts.length > 0
+        }
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 7. 介面渲染函式（UI Rendering）
+     * ============================================================================
+     */
+
+    /**
+     * 渲染常用預設組合（Presets）按鈕區
+     */
+    function renderPresets() {
+      dom.presetsContainer.innerHTML = '';
+
+      PROMPT_PRESETS.forEach((preset) => {
+        const isActive = state.activePresetId === preset.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = preset.id;
+        btn.className = `preset-btn group flex flex-col items-start justify-between border px-3.5 py-2.5 text-left transition ${
+          isActive
+            ? 'is-active border-white bg-zinc-800/90 text-white'
+            : 'border-zinc-800 bg-[#09090b] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900'
+        }`;
+
+        btn.innerHTML = `
+          <div class="flex w-full items-center justify-between gap-2">
+            <span class="text-xs font-semibold tracking-tight">${preset.name}</span>
+            <span class="font-mono text-[10px] ${isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-300'}">
+              ${isActive ? '已套用' : `${preset.tagIds.length} 標籤`}
+            </span>
+          </div>
+          <span class="mt-1 text-[11px] leading-snug ${isActive ? 'text-zinc-300' : 'text-zinc-500'}">
+            ${preset.subtitle}
+          </span>
+        `;
+
+        btn.addEventListener('click', () => {
+          // 套用該預設組合的所有標籤
+          state.selectedTagIds = new Set(preset.tagIds);
+          state.activePresetId = preset.id;
+          updateAllUI(true);
+        });
+
+        dom.presetsContainer.appendChild(btn);
+      });
+    }
+
+    /**
+     * 渲染左側四大分類與標籤庫（包含即時關鍵字搜尋過濾）
+     */
+    function renderCategories() {
+      const query = state.searchQuery.trim().toLowerCase();
+      dom.categoriesContainer.innerHTML = '';
+
+      let visibleTagsCount = 0;
+
+      PROMPT_CATEGORIES.forEach((category) => {
+        // 依據中英文關鍵字篩選該分類底下的標籤
+        const filteredTags = category.tags.filter((tag) => {
+          if (!query) return true;
+          return (
+            tag.zh.toLowerCase().includes(query) ||
+            tag.en.toLowerCase().includes(query) ||
+            category.titleZh.toLowerCase().includes(query) ||
+            category.titleEn.toLowerCase().includes(query)
+          );
+        });
+
+        // 若目前處於搜尋狀態且該分類無符合項目，則隱藏該分類區塊
+        if (filteredTags.length === 0) {
+          return;
+        }
+
+        visibleTagsCount += filteredTags.length;
+
+        // 計算該分類目前已選取的標籤數量
+        const selectedInCatCount = category.tags.filter((t) => state.selectedTagIds.has(t.id)).length;
+
+        // 建立分類外層容器
+        const sectionEl = document.createElement('div');
+        sectionEl.className = 'border border-zinc-800 bg-[#111113] p-4 sm:p-5';
+
+        // 分類標題列
+        const headerEl = document.createElement('div');
+        headerEl.className = 'mb-3.5 flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800/80 pb-3';
+
+        headerEl.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold tracking-wide text-white">${category.titleZh}</h2>
+              <span class="font-mono text-xs text-zinc-500">${category.titleEn}</span>
+            </div>
+            <p class="mt-0.5 text-xs text-zinc-500">${category.description}</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-mono text-xs ${selectedInCatCount > 0 ? 'text-zinc-200' : 'text-zinc-600'}">
+              ${selectedInCatCount} / ${category.tags.length}
+            </span>
+          </div>
+        `;
+
+        // 若該分類有已選取項目，動態加上「清除本類」小按鈕
+        if (selectedInCatCount > 0) {
+          const clearCatBtn = document.createElement('button');
+          clearCatBtn.type = 'button';
+          clearCatBtn.className = 'text-[11px] text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition hover:text-white';
+          clearCatBtn.textContent = '清除';
+          clearCatBtn.addEventListener('click', () => {
+            category.tags.forEach((t) => state.selectedTagIds.delete(t.id));
+            syncActivePresetState();
+            updateAllUI(true);
+          });
+          headerEl.querySelector('div:last-child').appendChild(clearCatBtn);
+        }
+
+        sectionEl.appendChild(headerEl);
+
+        // 建立標籤網格（桌面與平板雙欄排列，小螢幕單欄滿版易點擊）
+        const gridEl = document.createElement('div');
+        gridEl.className = 'grid grid-cols-1 gap-2.5 sm:grid-cols-2';
+
+        filteredTags.forEach((tag) => {
+          const isSelected = state.selectedTagIds.has(tag.id);
+          const tagBtn = document.createElement('button');
+          tagBtn.type = 'button';
+          tagBtn.id = `tag-${tag.id}`;
+          tagBtn.setAttribute('aria-pressed', String(isSelected));
+          tagBtn.className = `tag-card group flex w-full items-start justify-between gap-3 border p-3 text-left ${
+            isSelected
+              ? 'is-selected'
+              : 'border-zinc-800 bg-[#09090b] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900/90'
+          }`;
+
+          // 標籤內部：上方中文名稱、下方英文提示詞，右側勾選指示框
+          tagBtn.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-medium leading-snug ${isSelected ? 'text-zinc-950' : 'text-zinc-100'}">
+                  ${escapeHtml(tag.zh)}
+                </span>
+                ${
+                  tag.defaultSelected
+                    ? `<span class="border px-1 py-0.2 font-mono text-[10px] leading-tight ${
+                        isSelected
+                          ? 'border-zinc-400 text-zinc-700'
+                          : 'border-zinc-800 text-zinc-500'
+                      }">預設</span>`
+                    : ''
+                }
+              </div>
+              <p class="mt-1 truncate font-mono text-xs ${
+                isSelected ? 'text-zinc-700' : 'text-zinc-500 group-hover:text-zinc-400'
+              }" title="${escapeHtml(tag.en)}">
+                ${escapeHtml(tag.en)}
+              </p>
+            </div>
+            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border ${
+              isSelected
+                ? 'border-zinc-950 bg-zinc-950 text-white'
+                : 'border-zinc-700 bg-transparent text-transparent group-hover:border-zinc-500'
+            }" aria-hidden="true">
+              <svg class="h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+              </svg>
+            </span>
+          `;
+
+          // 點擊切換選取／取消選取狀態
+          tagBtn.addEventListener('click', () => {
+            if (state.selectedTagIds.has(tag.id)) {
+              state.selectedTagIds.delete(tag.id);
+            } else {
+              state.selectedTagIds.add(tag.id);
+            }
+            syncActivePresetState();
+            updateAllUI(true);
+          });
+
+          gridEl.appendChild(tagBtn);
+        });
+
+        sectionEl.appendChild(gridEl);
+        dom.categoriesContainer.appendChild(sectionEl);
+      });
+
+      // 更新搜尋結果數量提示與無結果空狀態顯示
+      if (!query) {
+        dom.searchCountHint.textContent = `顯示全部 ${totalTagsCount} 個標籤`;
+        dom.clearSearchBtn.classList.add('hidden');
+        dom.emptySearchState.classList.add('hidden');
+      } else {
+        dom.searchCountHint.textContent = `篩選出 ${visibleTagsCount} / ${totalTagsCount} 個標籤`;
+        dom.clearSearchBtn.classList.remove('hidden');
+        if (visibleTagsCount === 0) {
+          dom.emptySearchState.classList.remove('hidden');
+        } else {
+          dom.emptySearchState.classList.add('hidden');
+        }
+      }
+    }
+
+    /**
+     * 更新右側輸出預覽區、結構狀態燈號與統計資訊
+     * @param {boolean} animateFlash 是否觸發輸出框柔和閃爍提示
+     */
+    function renderPromptOutput(animateFlash = false) {
+      const { fullPrompt, segmentCount, activeBlocks } = assemblePromptData();
+
+      // 更新頂部已選標籤計數
+      dom.headerSelectedCount.textContent = String(state.selectedTagIds.size);
+
+      // 更新自訂動作清除按鈕顯示狀態
+      if (state.customAction.length > 0) {
+        dom.clearActionBtn.classList.remove('hidden');
+      } else {
+        dom.clearActionBtn.classList.add('hidden');
+      }
+
+      // 更新五段式結構指示條的高亮狀態
+      const pipeNodes = dom.pipelineIndicator.querySelectorAll('[data-pipe]');
+      pipeNodes.forEach((node) => {
+        const key = node.getAttribute('data-pipe');
+        const isBlockActive = Boolean(activeBlocks[key]);
+        if (isBlockActive) {
+          node.className = 'border border-zinc-300 bg-zinc-100 px-2 py-0.5 font-medium text-zinc-950';
+        } else {
+          node.className = 'border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 text-zinc-500';
+        }
+      });
+
+      // 更新輸出提示詞內容與空狀態防呆
+      if (fullPrompt.length > 0) {
+        dom.promptOutputText.textContent = fullPrompt;
+        dom.promptOutputText.className = 'select-all text-zinc-100';
+        dom.copyPromptBtn.disabled = false;
+        dom.promptStats.textContent = `${segmentCount} 個片段 · ${fullPrompt.length} 字元`;
+      } else {
+        dom.promptOutputText.textContent = '// 請從左側點選標籤或輸入自訂主體動作，系統將自動組裝英文提示詞...';
+        dom.promptOutputText.className = 'select-none text-zinc-600';
+        dom.copyPromptBtn.disabled = true;
+        dom.promptStats.textContent = '0 字元';
+      }
+
+      // 觸發輕微視覺更新動畫
+      if (animateFlash) {
+        dom.promptOutputBox.classList.remove('prompt-flash');
+        void dom.promptOutputBox.offsetWidth;
+        dom.promptOutputBox.classList.add('prompt-flash');
+      }
+    }
+
+    /**
+     * 統一更新所有介面元件
+     */
+    function updateAllUI(animateFlash = false) {
+      renderPresets();
+      renderCategories();
+      renderPromptOutput(animateFlash);
+    }
+
+    /**
+     * ============================================================================
+     * 8. 工具函式：HTML 字元跳脫與剪貼簿複製（含相容性降級方案）
+     * ============================================================================
+     */
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    /**
+     * 將文字寫入系統剪貼簿，支援現代 Clipboard API 並相容本地 file:// 環境
+     */
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (err) {
+          // 若受權限限制則自動進入下方傳統複製降級流程
+        }
+      }
+
+      // 傳統隱藏 textarea 複製方案（確保本機直接開啟 index.html 或內嵌框架皆能複製）
+      const tempTextArea = document.createElement('textarea');
+      tempTextArea.value = text;
+      tempTextArea.style.position = 'fixed';
+      tempTextArea.style.left = '-9999px';
+      tempTextArea.style.top = '0';
+      document.body.appendChild(tempTextArea);
+      tempTextArea.focus();
+      tempTextArea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+      document.body.removeChild(tempTextArea);
+      return copied;
+    }
+
+    /**
+     * ============================================================================
+     * 9. 事件監聽綁定（Event Listeners）
+     * ============================================================================
+     */
+    function bindEvents() {
+      // 【搜尋過濾框】即時篩選中英文標籤
+      dom.searchInput.addEventListener('input', (event) => {
+        state.searchQuery = event.target.value;
+        renderCategories();
+      });
+
+      // 清除搜尋框按鈕
+      const handleClearSearch = () => {
+        state.searchQuery = '';
+        dom.searchInput.value = '';
+        renderCategories();
+        dom.searchInput.focus();
+      };
+      dom.clearSearchBtn.addEventListener('click', handleClearSearch);
+      dom.resetSearchEmptyBtn.addEventListener('click', handleClearSearch);
+
+      // 【自訂主體動作輸入框】即時更新輸出提示詞
+      dom.customActionInput.addEventListener('input', (event) => {
+        state.customAction = event.target.value;
+        renderPromptOutput(false);
+      });
+
+      // 清空自訂動作按鈕
+      dom.clearActionBtn.addEventListener('click', () => {
+        state.customAction = '';
+        dom.customActionInput.value = '';
+        renderPromptOutput(true);
+        dom.customActionInput.focus();
+      });
+
+      // 快速帶入英文動作範例按鈕
+      document.querySelectorAll('.action-sample-btn').forEach((sampleBtn) => {
+        sampleBtn.addEventListener('click', () => {
+          const sampleText = sampleBtn.getAttribute('data-action-sample') || '';
+          state.customAction = sampleText;
+          dom.customActionInput.value = sampleText;
+          renderPromptOutput(true);
+        });
+      });
+
+      // 【一鍵複製提示詞】點擊後文字變為「已複製！」並維持 2 秒
+      dom.copyPromptBtn.addEventListener('click', async () => {
+        const { fullPrompt } = assemblePromptData();
+        if (!fullPrompt) return;
+
+        const success = await copyTextToClipboard(fullPrompt);
+        if (!success) return;
+
+        // 清除前一次尚未結束的計時器，確保維持完整 2 秒
+        if (state.copyTimerId) {
+          clearTimeout(state.copyTimerId);
+        }
+
+        dom.copyPromptBtn.textContent = '已複製！';
+        dom.copyPromptBtn.classList.remove('bg-white', 'text-zinc-950', 'hover:bg-zinc-200');
+        dom.copyPromptBtn.classList.add('bg-zinc-800', 'text-white', 'border-white');
+
+        state.copyTimerId = setTimeout(() => {
+          dom.copyPromptBtn.textContent = '一鍵複製提示詞';
+          dom.copyPromptBtn.classList.remove('bg-zinc-800', 'text-white');
+          dom.copyPromptBtn.classList.add('bg-white', 'text-zinc-950', 'hover:bg-zinc-200');
+          state.copyTimerId = null;
+        }, 2000);
+      });
+
+      // 【重置所有選項】恢復預設勾選（風格質感前兩項），並清空搜尋與自訂動作
+      dom.resetOptionsBtn.addEventListener('click', () => {
+        applyDefaultSelections();
+        state.searchQuery = '';
+        state.customAction = '';
+        dom.searchInput.value = '';
+        dom.customActionInput.value = '';
+        syncActivePresetState();
+        updateAllUI(true);
+      });
+
+      // 【清空全部】取消所有勾選（包含預設兩項）並清空自訂動作，方便從零開始挑選
+      dom.clearAllBtn.addEventListener('click', () => {
+        state.selectedTagIds.clear();
+        state.customAction = '';
+        dom.customActionInput.value = '';
+        syncActivePresetState();
+        updateAllUI(true);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 10. 啟動應用程式（Bootstrap）
+     * ============================================================================
+     */
+    function initApp() {
+      applyDefaultSelections();
+      syncActivePresetState();
+      bindEvents();
+      updateAllUI(false);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
