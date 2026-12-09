@@ -882,6 +882,256 @@
   }
 ]);
 
+
+    /**
+     * 其他聊天室常用詞整理：來源保留於每個標籤供回查
+     * 英文可能是依中文要求翻譯，不能視為歷史逐字引文
+     * 全部預設不勾選，避免把不同角色、表情及場景強制混用
+     */
+    const HISTORY_PROMPT_GROUPS = [
+  {
+    "source": "Google Flow 運鏡提示詞／2026-12-07",
+    "note": "依檢索到的中文要求及既有英文版本整理；場景選項需分別選用",
+    "tags": [
+      [
+        "hist-polished",
+        "style",
+        "精緻半寫實數位上色",
+        "polished semi-realistic digital rendering"
+      ],
+      [
+        "hist-gradients",
+        "style",
+        "乾淨膚色、受控漸層",
+        "clean skin rendering with controlled tonal gradients"
+      ],
+      [
+        "hist-shadows",
+        "style",
+        "結構化陰影、軟硬邊控制",
+        "structured shadows with controlled soft and hard edges"
+      ],
+      [
+        "hist-lines",
+        "style",
+        "少量選擇性線條",
+        "minimal, selectively integrated linework"
+      ],
+      [
+        "hist-hair-masses",
+        "style",
+        "大髮束、減少零碎髮絲",
+        "coherent large hair shapes, restrained individual strand detail"
+      ],
+      [
+        "hist-low-wide",
+        "camera",
+        "低角度廣角電影構圖",
+        "low-angle wide-angle cinematic composition"
+      ],
+      [
+        "hist-high-oblique",
+        "camera",
+        "高角度斜俯拍",
+        "high-angle oblique view with diagonal composition"
+      ],
+      [
+        "hist-side-asymmetry",
+        "camera",
+        "側角不對稱構圖",
+        "side-angle view with asymmetric cinematic framing"
+      ],
+      [
+        "hist-pov-foreground",
+        "camera",
+        "沉浸式第一視角、前景遮擋",
+        "immersive first-person viewpoint with partial foreground occlusion"
+      ],
+      [
+        "hist-weight",
+        "character",
+        "自然動勢與重心轉移",
+        "natural body momentum, believable weight shift, relaxed asymmetry"
+      ],
+      [
+        "hist-tea",
+        "character",
+        "廚房：第一視角端茶",
+        "in a kitchen, offering a cup of tea toward the viewer in a first-person composition"
+      ],
+      [
+        "hist-focus",
+        "camera",
+        "視野逐漸失焦（情境用）",
+        "the first-person view gradually softens out of focus"
+      ]
+    ]
+  },
+  {
+    "source": "合照需求與建議／2026-11-09",
+    "note": "依合照動畫要求及本次可見歷史修正翻譯",
+    "tags": [
+      [
+        "hist-loop8",
+        "camera",
+        "8 秒無縫循環",
+        "8-second seamless loop"
+      ],
+      [
+        "hist-blink",
+        "character",
+        "自然眨眼、結尾保持睜眼",
+        "brief natural blinking, eyes open at the final frame"
+      ],
+      [
+        "hist-glance",
+        "character",
+        "多人合照：自然交換視線",
+        "the people exchange brief natural glances while keeping their facial identities stable"
+      ],
+      [
+        "hist-group-lock",
+        "character",
+        "合照：保留每個人的臉與眼型",
+        "preserve each person's distinct face, original eye shape and eye size, outfit, position, and overall group composition"
+      ],
+      [
+        "hist-background-lock",
+        "atmosphere",
+        "合照：保留氣球、蛋糕與背景",
+        "preserve all original balloons, cake, candles, background objects, and existing lettering throughout the shot"
+      ],
+      [
+        "hist-candle-start",
+        "atmosphere",
+        "燭火與暖光從開場就動",
+        "candle flames flicker softly and warm background lights shimmer gently from the first frame"
+      ],
+      [
+        "hist-no-freeze",
+        "camera",
+        "開場立即微動、避免長時間定格",
+        "subtle natural motion begins immediately, without a prolonged frozen opening"
+      ]
+    ]
+  },
+  {
+    "source": "奧菲薩／2026-12-03",
+    "note": "依角色生圖與8秒動畫要求整理；食指、蛇身及服裝為情境選項",
+    "tags": [
+      [
+        "hist-finger",
+        "character",
+        "僅食指輕勾、手掌不動",
+        "Only the index finger makes one tiny beckoning motion, while the palm stays still"
+      ],
+      [
+        "hist-serpent",
+        "character",
+        "蛇身輕微蠕動（蛇角色用）",
+        "the serpent body makes a subtle natural undulation"
+      ],
+      [
+        "hist-jewelry",
+        "character",
+        "耳環、飾品與衣料輕晃",
+        "earrings, hanging jewelry, loose hair, and robe fabric sway gently"
+      ],
+      [
+        "hist-gem-light",
+        "atmosphere",
+        "紅寶石、紫與金色反光",
+        "Ruby-red, violet, and gold reflections shimmer subtly"
+      ],
+      [
+        "hist-western-robe",
+        "character",
+        "西式奇幻：華麗黑紅敞胸長袍",
+        "ornate black and red Western fantasy robe with a deeply open chest"
+      ],
+      [
+        "hist-fullbody",
+        "camera",
+        "全身入鏡、保留四肢",
+        "centered full-body composition, entire figure visible including head, hands, and feet"
+      ],
+      [
+        "hist-ratio",
+        "character",
+        "自然 7.5～8 頭身比例",
+        "natural 7.5-to-8-head body proportions"
+      ]
+    ]
+  },
+  {
+    "source": "半寫實韓系漫畫男人／2026-06-20；ComfyUI教學／2026-10-13",
+    "note": "依角色圖及既有caption整理",
+    "tags": [
+      [
+        "hist-glass-reflect",
+        "character",
+        "眼鏡鏡片微反光",
+        "subtle reflections on the eyeglass lenses without obscuring the eyes"
+      ],
+      [
+        "hist-doorway",
+        "character",
+        "抱臂靠在門邊",
+        "arms crossed, leaning against a doorway"
+      ],
+      [
+        "hist-hall",
+        "atmosphere",
+        "午後公寓走廊",
+        "apartment hallway in warm afternoon sunlight"
+      ],
+      [
+        "hist-ivory-knit",
+        "character",
+        "象牙白針織衫",
+        "wearing an ivory knit sweater"
+      ],
+      [
+        "hist-black-sofa",
+        "atmosphere",
+        "霧黑皮革沙發",
+        "matte black leather sofa"
+      ]
+    ]
+  },
+  {
+    "source": "余威弘相關角色繪圖／2026-08-18；齊衡、裴燼角色繪圖／2026-08-23",
+    "note": "依檢索到的中文構圖與表情整理；不綁定人物身分",
+    "tags": [
+      [
+        "hist-tired-smile",
+        "character",
+        "側身回望、溫柔略疲憊微笑",
+        "sideways pose looking back toward the viewer, a gentle slightly tired closed-mouth smile"
+      ],
+      [
+        "hist-chin-hand",
+        "character",
+        "手托下巴",
+        "resting his chin on one hand"
+      ],
+      [
+        "hist-cold-warm",
+        "atmosphere",
+        "冷藍夜景搭配微暖街燈",
+        "cool blue night scenery contrasted with subtly warm street lighting"
+      ]
+    ]
+  }
+];
+    HISTORY_PROMPT_GROUPS.forEach((group) => {
+      group.tags.forEach(([id, categoryId, zh, en]) => {
+        const category = BUILTIN_CATEGORIES.find((item) => item.id === categoryId);
+        if (!category || category.tags.some((tag) => tag.id === id || tag.en.toLowerCase() === en.toLowerCase())) return;
+        category.tags.push({ id, zh, en, defaultSelected: false, source: group.source, sourceNote: group.note });
+      });
+    });
+
     /**
      * ============================================================================
      * 4. 應用程式狀態管理（Application State）
@@ -1308,6 +1558,8 @@
           const isSelected = state.selectedTagIds.has(tag.id);
           const tagCard = document.createElement('div');
           tagCard.id = `tag-${tag.id}`;
+          // 來源只作檢視說明，不會混入生成提示詞
+          if (tag.source) tagCard.title = '來源：' + tag.source + '｜' + tag.sourceNote;
           tagCard.setAttribute('role', 'button');
           tagCard.setAttribute('tabindex', '0');
           tagCard.setAttribute('aria-pressed', String(isSelected));
@@ -1857,14 +2109,30 @@
      */
     const NEGATIVE_STORAGE_KEY = 'google_flow_negative_prompts_v1';
     const DEFAULT_NEGATIVE_TERMS = ['photorealistic', 'realistic', '3D', 'CGI', 'live-action',
-      'real person', 'morphing', 'distorted face', 'redraw', 'extra limbs', 'camera shake', 'abrupt cut'];
+      'real person', 'morphing', 'distorted face', 'redraw', 'extra limbs', 'camera shake', 'abrupt cut', "bad hands", "extra fingers", "missing fingers", "fused fingers", "inconsistent face", "hyperrealistic skin", "visible pores", "bodybuilder", "pointed chin", "heavy black outlines", "fragmented noisy shading", "open mouth", "visible teeth", "watermark", "unwanted text", "unwanted collage"];
     // 中文僅用於介面說明，複製輸出一律保留英文
     const DEFAULT_NEGATIVE_TRANSLATIONS = {
       'photorealistic': '照片級寫實', 'realistic': '寫實風格', '3d': '3D 立體渲染',
       'cgi': '電腦合成影像', 'live-action': '真人實拍', 'real person': '真人外觀',
       'morphing': '形體變形／融變', 'distorted face': '臉部扭曲',
       'redraw': '重新繪製原圖', 'extra limbs': '多餘肢體',
-      'camera shake': '鏡頭晃動', 'abrupt cut': '突然切換畫面'
+      'camera shake': '鏡頭晃動', 'abrupt cut': '突然切換畫面',
+"bad hands": "手部結構錯誤",
+"extra fingers": "多餘手指",
+"missing fingers": "缺少手指",
+"fused fingers": "手指黏連",
+"inconsistent face": "前後臉部不一致",
+"hyperrealistic skin": "過度寫實的皮膚",
+"visible pores": "明顯皮膚毛孔",
+"bodybuilder": "過度健美身材",
+"pointed chin": "過尖下巴",
+"heavy black outlines": "厚重黑色輪廓線",
+"fragmented noisy shading": "破碎雜亂的光影",
+"open mouth": "嘴巴張開（閉口場景用）",
+"visible teeth": "露出牙齒（閉口場景用）",
+"watermark": "浮水印",
+"unwanted text": "多餘文字（非原圖文字）",
+"unwanted collage": "非預期的拼貼畫面"
     };
     const negativeState = {
       terms: [...DEFAULT_NEGATIVE_TERMS], selected: new Set(),
