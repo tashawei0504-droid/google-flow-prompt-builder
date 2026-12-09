@@ -454,6 +454,27 @@
             </button>
           </div>
 
+
+          <!-- 負面詞獨立組裝與複製，不會加入上方正向提示詞 -->
+          <section class="border-t border-zinc-800 pt-5 space-y-3" aria-label="負面提示詞">
+            <h2 class="text-sm font-semibold">負面提示詞（Negative Prompt）</h2>
+            <p class="text-xs text-zinc-400">僅用於生成工具支援的反向提示欄，請勿貼入正向欄位。勾選狀態會保存在目前瀏覽器。</p>
+            <div id="negative-tags" class="flex flex-wrap gap-2"></div>
+            <form id="negative-add-form" class="flex flex-wrap gap-2">
+              <label for="negative-new" class="sr-only">新增負面提示詞</label>
+              <input id="negative-new" required maxlength="240" placeholder="新增負面詞，可用逗號或換行分隔" class="min-w-0 flex-1 border border-zinc-700 bg-zinc-950 p-2 text-xs">
+              <button type="submit" class="border border-zinc-600 px-3 py-2 text-xs">新增</button>
+            </form>
+            <div class="flex flex-wrap gap-2">
+              <button id="negative-select-all" type="button" class="border border-zinc-700 px-3 py-1 text-xs">全選</button>
+              <button id="negative-clear" type="button" class="border border-zinc-700 px-3 py-1 text-xs">清空選取</button>
+              <button id="negative-import" type="button" class="border border-zinc-700 px-3 py-1 text-xs">匯入負面詞 JSON</button>
+            </div>
+            <p id="negative-status" role="status" class="text-xs text-zinc-400"></p>
+            <div id="negative-output" aria-live="polite" class="min-h-[80px] break-words border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs select-all"></div>
+            <button id="negative-copy" type="button" class="w-full border border-zinc-600 p-2 text-sm disabled:opacity-40">複製負面提示詞</button>
+          </section>
+
           <!-- 底部簡短操作備註 -->
           <p class="text-[11px] leading-relaxed text-zinc-500">
             提示：自訂新增的標籤與組合皆會自動保存在瀏覽器中，點擊「重置所有選項」僅會將勾選狀態恢復預設，不會刪除您的自訂詞庫。
@@ -1519,7 +1540,10 @@
         version: 1,
         exportedAt: new Date().toISOString(),
         customTags: state.customTags,
-        customPresets: state.customPresets
+        customPresets: state.customPresets,
+        // 負面詞與其選取狀態一併備份，舊版匯入檔仍可使用
+        negativePrompts: negativeState.terms,
+        selectedNegativePrompts: Array.from(negativeState.selected)
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1541,6 +1565,8 @@
         try {
           const data = JSON.parse(String(e.target.result || '{}'));
           const validCatIds = new Set(BUILTIN_CATEGORIES.map((c) => c.id));
+          // 同時接受網站備份及使用者提供的分組詞庫，負面詞不進正向分類
+          importNegativeTerms(data);
 
           if (Array.isArray(data.customTags)) {
             const existingIds = new Set(state.customTags.map((t) => t.id));
@@ -1788,6 +1814,7 @@
       // 【重置所有選項】恢復預設勾選（風格質感前兩項），保留使用者自訂詞庫不刪除
       dom.resetOptionsBtn.addEventListener('click', () => {
         applyDefaultSelections();
+        clearNegativeSelection();
         state.searchQuery = '';
         state.customAction = '';
         dom.searchInput.value = '';
@@ -1799,6 +1826,7 @@
       // 【清空選取】取消所有勾選並清空自訂動作
       dom.clearAllBtn.addEventListener('click', () => {
         state.selectedTagIds.clear();
+        clearNegativeSelection();
         state.customAction = '';
         dom.customActionInput.value = '';
         syncActivePresetState();
@@ -1819,6 +1847,139 @@
       updateAllUI(false);
     }
 
+
+    /**
+     * 負面詞獨立管理：以不分大小寫的英文文字去重，不依任意匯入 ID
+     * 只透過 textContent 建立使用者內容，避免匯入資料變成 HTML
+     */
+    const NEGATIVE_STORAGE_KEY = 'google_flow_negative_prompts_v1';
+    const DEFAULT_NEGATIVE_TERMS = ['photorealistic', 'realistic', '3D', 'CGI', 'live-action',
+      'real person', 'morphing', 'distorted face', 'redraw', 'extra limbs', 'camera shake', 'abrupt cut'];
+    const negativeState = { terms: [...DEFAULT_NEGATIVE_TERMS], selected: new Set() };
+    const negativeKey = (term) => term.trim().toLowerCase();
+
+    // 限制匯入值為非空字串；支援整串、字串陣列及分組 keywords
+    function normalizeNegativeTerms(value) {
+      const raw = typeof value === 'string' ? [value] : Array.isArray(value) ? value : [];
+      const unique = new Map();
+      raw.filter((item) => typeof item === 'string').forEach((item) => {
+        item.split(/[,，\n]+/).forEach((part) => {
+          const term = part.trim();
+          if (term && term.length <= 240 && !unique.has(negativeKey(term))) {
+            unique.set(negativeKey(term), term);
+          }
+        });
+      });
+      return [...unique.values()];
+    }
+
+    function saveNegativeState() {
+      try {
+        localStorage.setItem(NEGATIVE_STORAGE_KEY, JSON.stringify({
+          terms: negativeState.terms, selected: [...negativeState.selected]
+        }));
+      } catch (error) {
+        document.getElementById('negative-status').textContent = '瀏覽器無法保存，請匯出詞庫備份';
+      }
+    }
+
+    function negativeOutput() {
+      return negativeState.terms.filter((term) => negativeState.selected.has(negativeKey(term))).join(', ');
+    }
+
+    function renderNegativeTerms() {
+      const container = document.getElementById('negative-tags');
+      container.replaceChildren();
+      negativeState.terms.forEach((term) => {
+        const label = document.createElement('label');
+        label.className = 'flex items-center gap-1 border border-zinc-700 px-2 py-1 text-xs cursor-pointer';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = negativeState.selected.has(negativeKey(term));
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) negativeState.selected.add(negativeKey(term));
+          else negativeState.selected.delete(negativeKey(term));
+          saveNegativeState();
+          renderNegativeTerms();
+        });
+        label.append(checkbox, document.createTextNode(term));
+        container.append(label);
+      });
+      const output = negativeOutput();
+      document.getElementById('negative-output').textContent = output || '尚未選取負面提示詞';
+      document.getElementById('negative-copy').disabled = !output;
+    }
+
+    function clearNegativeSelection() {
+      negativeState.selected.clear();
+      saveNegativeState();
+      renderNegativeTerms();
+    }
+
+    function importNegativeTerms(data) {
+      const source = Array.isArray(data) ? data
+        : data.negativePrompts ?? data.prompt_library?.negative_prompts?.keywords;
+      if (source === undefined) return;
+      const incoming = normalizeNegativeTerms(source);
+      const known = new Set(negativeState.terms.map(negativeKey));
+      let added = 0;
+      incoming.forEach((term) => {
+        if (!known.has(negativeKey(term))) {
+          negativeState.terms.push(term);
+          known.add(negativeKey(term));
+          added++;
+        }
+      });
+      // 有備份選取欄位時恢復選取；一般匯入只新增詞庫，不替使用者套用
+      if (Array.isArray(data.selectedNegativePrompts)) {
+        negativeState.selected = new Set(normalizeNegativeTerms(data.selectedNegativePrompts)
+          .map(negativeKey).filter((key) => known.has(key)));
+      }
+      document.getElementById('negative-status').textContent =
+        incoming.length ? '負面詞已匯入：新增 ' + added + ' 個，重複 ' + (incoming.length - added) + ' 個'
+          : '未找到有效的負面提示詞';
+      saveNegativeState();
+      renderNegativeTerms();
+    }
+
+    function initNegativeTerms() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(NEGATIVE_STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.terms)) {
+          negativeState.terms = normalizeNegativeTerms([...DEFAULT_NEGATIVE_TERMS, ...saved.terms]);
+          const known = new Set(negativeState.terms.map(negativeKey));
+          negativeState.selected = new Set(normalizeNegativeTerms(saved.selected)
+            .map(negativeKey).filter((key) => known.has(key)));
+        }
+      } catch (error) { /* 儲存損毀時保留預設詞庫，避免中斷正向功能 */ }
+      document.getElementById('negative-add-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const input = document.getElementById('negative-new');
+        importNegativeTerms({ negativePrompts: input.value });
+        input.value = '';
+      });
+      document.getElementById('negative-select-all').addEventListener('click', () => {
+        negativeState.selected = new Set(negativeState.terms.map(negativeKey));
+        saveNegativeState();
+        renderNegativeTerms();
+      });
+      document.getElementById('negative-clear').addEventListener('click', clearNegativeSelection);
+      // 與頂端共用同一匯入入口，避免兩套匯入規則不一致
+      document.getElementById('negative-import').addEventListener('click', () => {
+        dom.importFileInput.value = '';
+        dom.importFileInput.click();
+      });
+      document.getElementById('negative-copy').addEventListener('click', async () => {
+        if (!negativeOutput()) return;
+        const copied = await copyTextToClipboard(negativeOutput());
+        document.getElementById('negative-status').textContent =
+          copied ? '已複製負面提示詞' : '複製失敗，請手動選取輸出文字複製';
+      });
+      renderNegativeTerms();
+    }
+
+
+    initNegativeTerms();
     initApp();
   </script>
 </body>
